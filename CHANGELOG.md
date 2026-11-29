@@ -2,6 +2,12 @@
 
 ## [Unreleased]
 
+## [5.1.1] - 2026-11-29
+
+### Fixed
+
+- skip hammer forcing for aspects outside the catalog (b3db2a1)
+
 ## [5.1.0] - 2026-10-08
 
 ### Added
