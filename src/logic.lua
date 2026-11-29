@@ -22,15 +22,18 @@ end
 
 local hasForcedHammerThisRun = false
 
-local function normalizeDesiredHammer(hammerDataByAspect, aspectName, value)
-    if value == nil or value == "" then
-        return ""
+-- Returns nil when there is nothing to force. Aspects outside the catalog (e.g. modded aspects that are
+-- not in the weapon upgrade screen) have no storage alias, so they are skipped before reading settings.
+local function resolveDesiredHammer(hammerDataByAspect, runtime, aspectName)
+    local hammerData = hammerDataByAspect[aspectName]
+    if hammerData == nil then
+        return nil
     end
-    local hammerData = hammerDataByAspect and hammerDataByAspect[aspectName] or nil
-    if hammerData and hammerData.valueIndex and hammerData.valueIndex[value] then
-        return value
+    local value = runtime.data.read(aspectName)
+    if value == nil or value == "" or not hammerData.valueIndex[value] then
+        return nil
     end
-    return ""
+    return value
 end
 
 function module.registerHooks(moduleRef, hammerDataByAspect)
@@ -47,20 +50,14 @@ function module.registerHooks(moduleRef, hammerDataByAspect)
         if not host.isEnabled() then return end
         if lootData.Name ~= "WeaponUpgrade" or hasForcedHammerThisRun then return end
 
-        local currentWeapon = module.getEquippedAspect()
-        local desiredHammer = normalizeDesiredHammer(
-            hammerDataByAspect,
-            currentWeapon,
-            runtime.data.read(currentWeapon)
-        )
+        local desiredHammer = resolveDesiredHammer(hammerDataByAspect, runtime, module.getEquippedAspect())
+        if desiredHammer == nil then return end
 
-        if desiredHammer and desiredHammer ~= "" then
-            local traitData = TraitData[desiredHammer]
-            if traitData and IsTraitEligible(traitData, args) then
-                lootData.UpgradeOptions = {
-                    { ItemName = desiredHammer, Type = "Trait" }
-                }
-            end
+        local traitData = TraitData[desiredHammer]
+        if traitData and IsTraitEligible(traitData, args) then
+            lootData.UpgradeOptions = {
+                { ItemName = desiredHammer, Type = "Trait" }
+            }
         end
     end)
 
@@ -70,12 +67,7 @@ function module.registerHooks(moduleRef, hammerDataByAspect)
 
         local traitName = args.TraitData and args.TraitData.Name
         if traitName then
-            local currentWeapon = module.getEquippedAspect()
-            local desiredHammer = normalizeDesiredHammer(
-                hammerDataByAspect,
-                currentWeapon,
-                runtime.data.read(currentWeapon)
-            )
+            local desiredHammer = resolveDesiredHammer(hammerDataByAspect, runtime, module.getEquippedAspect())
             if desiredHammer == traitName then
                 hasForcedHammerThisRun = true
             end
